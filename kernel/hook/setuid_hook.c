@@ -22,8 +22,22 @@
 #include "feature/kernel_umount.h"
 #include "feature/mount_hide.h"
 
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
+
 int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
 {
+#ifdef CONFIG_KSU_SUSFS
+	susfs_clear_current_proc_no_su();
+	susfs_clear_current_proc_umounted();
+	if (!is_uid_manager(new_uid) && !ksu_is_allow_uid_for_current(new_uid)) {
+		susfs_set_current_proc_no_su();
+		if (new_uid >= 10000)
+			susfs_set_current_proc_umounted();
+	}
+#endif
+
     // we rely on the fact that zygote always call setresuid(3) with same uids
 
     if (unlikely(is_uid_manager(new_uid))) {
@@ -49,6 +63,14 @@ int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
 
     // Handle kernel umount
     ksu_handle_umount(old_uid, new_uid);
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	if (new_uid >= 10000) {
+		extern struct work_struct susfs_extra_works;
+
+		schedule_work(&susfs_extra_works);
+	}
+#endif
+
 
     return 0;
 }
