@@ -3,6 +3,7 @@
 import com.google.protobuf.gradle.id
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.agp.app)
@@ -309,6 +310,42 @@ kotlin {
 val androidSdkDirectory = androidComponents.sdkComponents.sdkDirectory
 val androidNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val kpmToolsDir = layout.buildDirectory.dir("generated/kpmTools")
+// A source-built, static ARM64 scx_lavd. No network downloads during APK builds.
+val lavdBinary = providers.gradleProperty("LAVD_BINARY")
+val lavdAssetsDir = layout.buildDirectory.dir("generated/lavdAssets")
+val prepareLavdAssets = tasks.register("prepareLavdAssets") {
+    inputs.property("lavdBinary", lavdBinary.orElse(""))
+    if (lavdBinary.isPresent) inputs.file(lavdBinary)
+    outputs.dir(lavdAssetsDir)
+    doLast {
+        val output = lavdAssetsDir.get().asFile
+        output.deleteRecursively()
+        if (lavdBinary.isPresent) {
+            val binary = file(lavdBinary.get())
+            val header = binary.inputStream().use { it.readNBytes(20) }
+            require(header.size == 20 && header.sliceArray(0..6).contentEquals(
+                byteArrayOf(0x7f, 0x45, 0x4c, 0x46, 2, 1, 1),
+            ) && header[18] == 0xb7.toByte() && header[19] == 0.toByte()) {
+                "LAVD_BINARY must be an ARM64 little-endian ELF executable"
+            }
+            val target = output.resolve("lavd/scx_lavd")
+            target.parentFile.mkdirs()
+            binary.copyTo(target, overwrite = true)
+            val digest = MessageDigest.getInstance("SHA-256")
+            target.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            output.resolve("lavd/scx_lavd.sha256").writeText(
+                digest.digest().joinToString("") { "%02x".format(it) } + "\n",
+            )
+        }
+    }
+}
 val downloadKpmTools = tasks.register("downloadKpmTools") {
     description = "Download the latest KPM tools to bundle in the APK"
     outputs.dir(kpmToolsDir)
@@ -474,10 +511,11 @@ val downloadKpmTools = tasks.register("downloadKpmTools") {
     }
 }
 android.sourceSets.getByName("main").apply {
+    assets.directories.add(lavdAssetsDir.get().asFile.toString())
     // The generated directories are populated by downloadKpmTools before preBuild.
     // Register them directly to avoid the deprecated srcDir(Any) overload.
     assets.directories.add(kpmToolsDir.get().dir("assets").asFile.toString())
     // Native libraries are extracted to an executable location by Android.
     jniLibs.directories.add(kpmToolsDir.get().dir("jniLibs").asFile.toString())
 }
-tasks.named("preBuild").configure { dependsOn(downloadKpmTools) }
+tasks.named("preBuild").configure { dependsOn(downloadKpmTools, prepareLavdAssets) }

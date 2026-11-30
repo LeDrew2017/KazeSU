@@ -2107,4 +2107,14 @@
     <string name="kaze_mount_uids_updated">NoMount UID policy updated</string>
     <string name="kaze_mount_rules_cleared">NoMount rules cleared</string>
     <string name="kaze_mount_invalid_uids">Enter valid non-negative numeric UIDs</string>
+    <string name="kernel_tuning_lavd">LAVD CPU scheduler</string>
+    <string name="kernel_tuning_lavd_desc">Start manually for this boot. BORE pauses during the session and its previous setting returns when LAVD exits. Reboot returns to your usual scheduler.</string>
+    <string name="kernel_tuning_lavd_start">Start LAVD</string>
+    <string name="kernel_tuning_lavd_stop">Stop LAVD</string>
+    <string name="kernel_tuning_lavd_running">LAVD is running</string>
+    <string name="kernel_tuning_lavd_stopped">Stopped</string>
+    <string name="kernel_tuning_lavd_busy">Changing scheduler…</string>
+    <string name="kernel_tuning_lavd_detached">LAVD process is running, but the scheduler is detached. Stop it before retrying.</string>
+    <string name="kernel_tuning_lavd_external">Another tool controls the active scheduler: %1$s</string>
+    <string name="kernel_tuning_lavd_missing">This manager build does not include the ARM64 LAVD payload.</string>
 </resources>

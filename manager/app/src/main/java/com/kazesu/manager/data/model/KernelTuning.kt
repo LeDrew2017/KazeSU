@@ -215,7 +215,17 @@ data class DiagnosticsState(
     val io: PsiStats = PsiStats(),
 )
 
+data class LavdState(
+    val supported: Boolean = false,
+    val bundled: Boolean = false,
+    val owned: Boolean = false,
+    val active: Boolean = false,
+    val scheduler: String = "",
+    val busy: Boolean = false,
+)
+
 data class KernelTuningState(
+    val lavd: LavdState = LavdState(),
     val tcpAvailable: List<String> = emptyList(),
     val tcpCurrent: String = "",
     val tcpPersist: Boolean = false,

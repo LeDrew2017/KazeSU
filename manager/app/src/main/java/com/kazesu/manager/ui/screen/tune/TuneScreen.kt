@@ -38,6 +38,7 @@ import com.kazesu.manager.ui.navigation3.LocalNavigator
 import com.kazesu.manager.ui.util.CustomTextKey
 import com.kazesu.manager.ui.util.customText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,7 +140,13 @@ fun TuneScreen() {
 
     LifecycleResumeEffect(Unit) {
         viewModel.dispatch(TuneUiAction.Refresh)
-        onPauseOrDispose { }
+        val poll = scope.launch {
+            while (true) {
+                delay(3000)
+                viewModel.dispatch(TuneUiAction.RefreshLavd)
+            }
+        }
+        onPauseOrDispose { poll.cancel() }
     }
 
     val q = query.trim()
@@ -161,6 +168,7 @@ fun TuneScreen() {
     val lmkVisible = matchesQuery(q, "lmk", "low memory", "killer", "minfree", "oom")
     val boreVisible = state.boreKnobs.any { matchesQuery(q, it.key) } ||
         matchesQuery(q, "bore", "scheduler", "burst")
+    val lavdVisible = matchesQuery(q, "lavd", "sched_ext", "cpu scheduler")
     val zramVisible = matchesQuery(q, "zram", "compression", "swap", "swappiness", "memory")
     val sysctlVisible = state.sysctls.any { matchesQuery(q, it.key, it.value) } ||
         matchesQuery(q, "sysctl", "tunable", "kernel")
@@ -177,7 +185,7 @@ fun TuneScreen() {
         TuneSearchField(query = query, onQueryChange = { query = it })
 
         if (!tcpVisible && !cpuVisible && !gpuVisible && !ioVisible && !vmVisible &&
-            !schedVisible && !lmkVisible && !boreVisible && !zramVisible && !sysctlVisible &&
+            !schedVisible && !lmkVisible && !boreVisible && !lavdVisible && !zramVisible && !sysctlVisible &&
             !diagVisible && !profilesVisible
         ) {
             TuneBodyText(stringResource(R.string.kernel_tuning_search_empty, q))
@@ -460,6 +468,33 @@ fun TuneScreen() {
             }
         }
 
+        if (state.lavd.supported && lavdVisible) {
+            TuneSection(stringResource(R.string.kernel_tuning_lavd)) {
+                TuneBodyText(stringResource(R.string.kernel_tuning_lavd_desc))
+                val status = when {
+                    state.lavd.busy -> stringResource(R.string.kernel_tuning_lavd_busy)
+                    state.lavd.owned && state.lavd.active -> stringResource(R.string.kernel_tuning_lavd_running)
+                    state.lavd.owned -> stringResource(R.string.kernel_tuning_lavd_detached)
+                    state.lavd.active -> stringResource(
+                        R.string.kernel_tuning_lavd_external,
+                        state.lavd.scheduler.ifBlank { "sched_ext" },
+                    )
+                    !state.lavd.bundled -> stringResource(R.string.kernel_tuning_lavd_missing)
+                    else -> stringResource(R.string.kernel_tuning_lavd_stopped)
+                }
+                TuneBodyText(status)
+                TuneActionRow(
+                    title = stringResource(
+                        if (state.lavd.owned) R.string.kernel_tuning_lavd_stop
+                        else R.string.kernel_tuning_lavd_start,
+                    ),
+                    enabled = !state.lavd.busy && (state.lavd.owned ||
+                        (state.lavd.bundled && !state.lavd.active)),
+                    onClick = { viewModel.dispatch(TuneUiAction.SetLavdEnabled(!state.lavd.owned)) },
+                )
+            }
+        }
+
         if (state.boreSupported && boreVisible) {
             TuneSection(stringResource(R.string.kernel_tuning_bore)) {
                 val selected = viewModel.boreProfileIds.indexOf(state.boreProfileId)
@@ -471,12 +506,15 @@ fun TuneScreen() {
                         boreProfileDescription(state.boreProfileId)
                     },
                     value = if (selected < 0) null else boreProfileTitle(state.boreProfileId),
-                    onClick = { boreProfilePicker = true },
+                    onClick = if (!state.lavd.owned && !state.lavd.busy) {
+                        { boreProfilePicker = true }
+                    } else null,
                 )
                 TuneSwitchRow(
                     title = stringResource(R.string.kernel_tuning_bore_enable),
                     description = stringResource(R.string.kernel_tuning_bore_enable_desc),
                     checked = state.boreEnabled,
+                    enabled = !state.lavd.owned && !state.lavd.busy,
                     onCheckedChange = { viewModel.dispatch(TuneUiAction.SetBoreEnabled(it)) },
                 )
                 state.boreKnobs.forEach { knob ->
@@ -490,10 +528,12 @@ fun TuneScreen() {
                 TuneSwitchRow(
                     title = stringResource(R.string.kernel_tuning_persist),
                     checked = state.borePersist,
+                    enabled = !state.lavd.owned && !state.lavd.busy,
                     onCheckedChange = { viewModel.dispatch(TuneUiAction.SetBorePersist(it)) },
                 )
                 TuneActionRow(
                     title = stringResource(R.string.kernel_tuning_bore_reset),
+                    enabled = !state.lavd.owned && !state.lavd.busy,
                     description = stringResource(R.string.kernel_tuning_bore_reset_desc),
                     onClick = { viewModel.dispatch(TuneUiAction.ResetBoreDefaults) },
                 )

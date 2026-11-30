@@ -22,6 +22,8 @@ typealias TuneUiState = KernelTuningState
 
 sealed interface TuneUiAction {
     data object Refresh : TuneUiAction
+    data object RefreshLavd : TuneUiAction
+    data class SetLavdEnabled(val enabled: Boolean) : TuneUiAction
     data class SetTcp(val name: String, val persist: Boolean) : TuneUiAction
     data class SetTcpPersist(val persist: Boolean) : TuneUiAction
     data class AddOrUpdateSysctl(val key: String, val value: String, val persist: Boolean) :
@@ -95,6 +97,13 @@ class TuneViewModel(app: Application) : AndroidViewModel(app) {
     fun dispatch(action: TuneUiAction) {
         when (action) {
             is TuneUiAction.Refresh -> viewModelScope.launch { repository.refresh() }
+            is TuneUiAction.RefreshLavd -> viewModelScope.launch { repository.refreshLavd() }
+            is TuneUiAction.SetLavdEnabled -> viewModelScope.launch {
+                val result = repository.setLavdEnabled(action.enabled)
+                val message = result.exceptionOrNull()?.message
+                    ?: context.getString(R.string.kernel_tuning_applied)
+                mutableEvents.emit(TuneUiEvent.Message(message))
+            }
             is TuneUiAction.SetTcp -> submit(
                 command = { repository.setTcp(action.name, action.persist) },
                 successMessage = R.string.kernel_tuning_applied,

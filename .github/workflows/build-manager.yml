@@ -20,6 +20,42 @@ on:
   workflow_call:
 
 jobs:
+  build-lavd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LAVD build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libelf-dev zlib1g-dev pkg-config autoconf automake libtool make gcc g++ flex bison
+      - name: Prepare pinned Clang 22
+        run: |
+          git init "$RUNNER_TEMP/lavd-clang"
+          cd "$RUNNER_TEMP/lavd-clang"
+          git remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout init --no-cone
+          git sparse-checkout set --no-cone \
+            '/clang-r596125/bin/clang-22' \
+            '/clang-r596125/lib/*.so*' \
+            '/clang-r596125/lib/clang/*/include/'
+          git -c protocol.version=2 fetch --depth=1 --filter=blob:none origin 29182889399818f97baa65ea238c80e8117981eb
+          git checkout --detach FETCH_HEAD
+      - name: Build static ARM64 LAVD
+        env:
+          SCX_WORK: ${{ runner.temp }}/lavd
+        run: |
+          export BPF_CLANG="$RUNNER_TEMP/lavd-clang/clang-r596125/bin/clang-22"
+          export LIBCLANG_PATH="$RUNNER_TEMP/lavd-clang/clang-r596125/lib"
+          bash manager/tools/build-lavd.sh
+      - name: Test launcher lifecycle
+        run: |
+          cc -Wall -Wextra -Werror manager/tools/tests/lavd-fixture.c -o "$RUNNER_TEMP/lavd-fixture"
+          python3 manager/tools/tests/test-lavd.py "$RUNNER_TEMP/lavd-fixture"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lavd-arm64
+          path: ${{ runner.temp }}/lavd/scx/target/aarch64-unknown-linux-musl/release-fast/scx_lavd
+
   prepare:
     runs-on: ubuntu-latest
     outputs:
@@ -131,7 +167,9 @@ jobs:
       os: ${{ matrix.os }}
 
   build-manager:
-    needs: [prepare]
+    needs: [prepare, build-lavd]
+    env:
+      ORG_GRADLE_PROJECT_LAVD_BINARY: ${{ github.workspace }}/lavd-payload/scx_lavd
     runs-on: ubuntu-latest
     if: always() && needs.prepare.result == 'success'
     strategy:
@@ -228,6 +266,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+
+      - name: Download LAVD payload
+        uses: actions/download-artifact@v8
+        with:
+          name: lavd-arm64
+          path: lavd-payload
 
       # The distributed-upload suites drive real loopback HTTP servers with
       # sub-second timeouts and are flaky on shared runners. Keep the job

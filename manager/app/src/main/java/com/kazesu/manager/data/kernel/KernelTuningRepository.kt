@@ -12,6 +12,7 @@ import com.kazesu.manager.data.model.GpuState
 import com.kazesu.manager.data.model.IoDevice
 import com.kazesu.manager.data.model.IoState
 import com.kazesu.manager.data.model.KernelTuningState
+import com.kazesu.manager.data.model.LavdState
 import com.kazesu.manager.data.model.LmkLevel
 import com.kazesu.manager.data.model.LmkState
 import com.kazesu.manager.data.model.PsiStats
@@ -59,6 +60,7 @@ import java.io.File
 class KernelTuningRepository(
     private val application: Application,
 ) {
+    private val lavdController = LavdController(application)
     companion object {
         private const val TAG = "KernelTuning"
         private const val PREFS = "kernel_tuning"
@@ -399,6 +401,7 @@ class KernelTuningRepository(
                 val lmk = readLmkState(p, shell)
                 val diagnostics = readDiagnosticsState(shell)
                 mutableState.value = KernelTuningState(
+                    lavd = runCatching { lavdController.read(shell) }.getOrDefault(LavdState()),
                     tcpAvailable = available,
                     tcpCurrent = current,
                     tcpPersist = p.getBoolean(KEY_TCP_PERSIST, false),
@@ -464,6 +467,39 @@ class KernelTuningRepository(
                 mutableState.update { it.copy(tcpPersist = persist) }
             }
             }
+        }
+    }
+
+    suspend fun setLavdEnabled(enabled: Boolean): Result<Unit> = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            mutableState.update { it.copy(lavd = it.lavd.copy(busy = true)) }
+            try {
+                runCatching {
+                    createRootShell().use { shell ->
+                        try {
+                            if (enabled) lavdController.start(shell) else lavdController.stop(shell)
+                        } finally {
+                            updateLavdState(shell)
+                        }
+                    }
+                }
+            } finally {
+                mutableState.update { it.copy(lavd = it.lavd.copy(busy = false)) }
+            }
+        }
+    }
+
+    private fun updateLavdState(shell: Shell) {
+        val live = runCatching { lavdController.read(shell) }.getOrElse {
+            mutableState.value.lavd.copy(busy = false)
+        }
+        val bore = readSysctl(BORE_ENABLE_KEY, shell).getOrNull()?.trim() == "1"
+        mutableState.update { it.copy(lavd = live, boreEnabled = bore) }
+    }
+
+    suspend fun refreshLavd() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching { createRootShell().use { updateLavdState(it) } }
         }
     }
 
@@ -2499,6 +2535,9 @@ class KernelTuningRepository(
     }
 
     private fun writeSysctl(key: String, value: String, shell: Shell): Boolean = runCatching {
+        check(key != BORE_ENABLE_KEY || !lavdController.read(shell).owned) {
+            "Stop LAVD before changing BORE"
+        }
         ShellUtils.fastCmdResult(shell, "sysctl -w '$key'='$value' >/dev/null 2>&1")
     }.getOrDefault(false)
 

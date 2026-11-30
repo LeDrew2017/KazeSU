@@ -1,0 +1,4 @@
+scx_lavd v1.1.4, sched-ext/scx e7b3a219617472cf78880ac424714e52c932db61
+Source: https://github.com/sched-ext/scx/tree/e7b3a219617472cf78880ac424714e52c932db61
+Build recipe: manager/tools/build-lavd.sh
+License: GPL-2.0; see LICENSE.scx and upstream source notices.
