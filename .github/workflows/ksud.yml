@@ -52,6 +52,10 @@ jobs:
               [ -f "$f" ] || continue
               cp "$f" ./userspace/ksud/bin/aarch64/
             done
+            for f in "$d"*_susfs_guard_lkm.ko; do
+              [ -f "$f" ] || continue
+              cp "$f" ./userspace/ksud/bin/aarch64/
+            done
           done
           cp x86_64-android*-lkm/*_kernelsu.ko ./userspace/ksud/bin/x86_64/
           for d in x86_64-android*-lkm/; do

@@ -15,6 +15,11 @@ data class SuSFSUiState(
     val runtimeInfo: SuSFSRuntimeInfo? = null,
     val isNavigatingBack: Boolean = false,
 
+    // SUSFS guard LKM loader
+    val susfsLkmLoaded: Boolean = false,
+    val susfsAutoLoadEnabled: Boolean = false,
+    val susfsLkmKmi: String = "",
+
     val selectedTab: SuSFSTab = SuSFSTab.BASIC_SETTINGS,
 
     // 基础配置
@@ -89,6 +94,7 @@ data class SuSFSUiState(
 
 enum class SuSFSTab(val displayNameRes: Int) {
     BASIC_SETTINGS(R.string.susfs_tab_basic_settings),
+    LKM(R.string.susfs_tab_lkm),
     FEATURE_TOGGLES(R.string.susfs_tab_feature_toggles),
     SUS_PATHS(R.string.susfs_tab_sus_paths),
     SUS_PATH_UID_FILTER(R.string.susfs_sus_path_uid_filter),
@@ -101,6 +107,7 @@ enum class SuSFSTab(val displayNameRes: Int) {
     companion object {
         fun fromRouteId(id: String): SuSFSTab? = when (id.trim().lowercase().replace('-', '_')) {
             "basic", "basic_settings" -> BASIC_SETTINGS
+            "lkm", "lkm_loader" -> LKM
             "features", "feature_toggles" -> FEATURE_TOGGLES
             "sus_paths" -> SUS_PATHS
             "sus_path_uid", "sus_path_uid_filter" -> SUS_PATH_UID_FILTER

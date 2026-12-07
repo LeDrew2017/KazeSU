@@ -687,9 +687,31 @@
     <string name="susfs_autostart_requirement">Configuration needs to be added to enable</string>
     <!-- SuSFS Tab Titles -->
     <string name="susfs_tab_basic_settings">Basic Settings</string>
+    <string name="susfs_tab_lkm">LKM Loader</string>
     <string name="susfs_tab_feature_toggles">Feature toggles</string>
     <string name="susfs_tab_sus_paths">SUS Paths</string>
     <string name="susfs_tab_enabled_features">Enabled Features Status</string>
+    <!-- SuSFS LKM Loader -->
+    <string name="susfs_lkm_title">SUSFS Guard LKM</string>
+    <string name="susfs_lkm_status">Status</string>
+    <string name="susfs_lkm_loaded">Loaded</string>
+    <string name="susfs_lkm_not_loaded">Not loaded</string>
+    <string name="susfs_lkm_implementation">Implementation</string>
+    <string name="susfs_lkm_kmi">KMI</string>
+    <string name="susfs_lkm_kmi_unknown">Auto-detect</string>
+    <string name="susfs_lkm_load">Load</string>
+    <string name="susfs_lkm_unload">Unload</string>
+    <string name="susfs_lkm_load_summary">Load the SUSFS guard kernel module bundled with ksud. Only available on arm64 devices.</string>
+    <string name="susfs_lkm_auto_load">Auto-load at boot</string>
+    <string name="susfs_lkm_auto_load_summary">Load the SUSFS module during post-fs-data, before user modules run.</string>
+    <string name="susfs_lkm_load_success">SUSFS LKM loaded</string>
+    <string name="susfs_lkm_load_failed">Failed to load SUSFS LKM</string>
+    <string name="susfs_lkm_unload_success">SUSFS LKM unloaded</string>
+    <string name="susfs_lkm_unload_failed">Failed to unload SUSFS LKM</string>
+    <string name="susfs_lkm_auto_load_enabled">SUSFS auto-load enabled</string>
+    <string name="susfs_lkm_auto_load_disabled">SUSFS auto-load disabled</string>
+    <string name="susfs_lkm_auto_load_failed">Failed to update SUSFS auto-load</string>
+    <string name="susfs_lkm_not_arm64">The SUSFS guard LKM is only available on arm64 devices.</string>
     <!-- SuSFS Path Management -->
     <string name="susfs_add_sus_path">Add SUS Path</string>
     <string name="susfs_path_label">Path</string>

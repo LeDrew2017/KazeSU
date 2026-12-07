@@ -272,6 +272,15 @@ internal fun SuSFSTabContent(uiState: SuSFSUiState, viewModel: SuSFSViewModel) {
                 onConfigReload = { viewModel.reloadConfig() }
             )
         }
+        SuSFSTab.LKM -> {
+            LkmContent(
+                implementation = uiState.runtimeInfo?.implementation,
+                lkmLoaded = uiState.susfsLkmLoaded,
+                autoLoadEnabled = uiState.susfsAutoLoadEnabled,
+                detectedKmi = uiState.susfsLkmKmi,
+                onRefresh = { viewModel.refreshSusfsLkmState() },
+            )
+        }
         SuSFSTab.FEATURE_TOGGLES -> {
             FeatureTogglesContent(
                 enableLog = uiState.enableLog,

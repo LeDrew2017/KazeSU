@@ -1339,6 +1339,50 @@ fun getSuSFSFeatures(): String {
     return runCmd(shell, cmd)
 }
 
+fun loadSusfsGuardLkm(kmi: String? = null): Boolean {
+    val args = buildString {
+        append("susfs load")
+        if (kmi != null) {
+            require(kmi.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid KMI: $kmi" }
+            append(" --kmi ")
+            append(kmi)
+        }
+    }
+    return execKsud(args, newShell = true, globalMnt = true)
+}
+
+fun unloadSusfsGuardLkm(): Boolean =
+    execKsud("susfs unload", newShell = true, globalMnt = true)
+
+suspend fun isSusfsGuardLkmLoaded(): Boolean = withContext(Dispatchers.IO) {
+    getRootShell(true).newJob()
+        .add("test -d /sys/module/susfs_guard_lkm")
+        .exec()
+        .isSuccess
+}
+
+suspend fun getSusfsAutoLoadEnabled(): Boolean = withContext(Dispatchers.IO) {
+    val shell = getRootShell(true)
+    val result = shell.newJob()
+        .add("${getKsuDaemonPath()} susfs autoload status")
+        .to(ArrayList<String>(), null)
+        .exec()
+    result.isSuccess && result.out.any { it.trim() == "enabled" }
+}
+
+fun setSusfsAutoLoadEnabled(enabled: Boolean, fallbackKmi: String? = null): Boolean {
+    val args = if (enabled) {
+        val kmi = requireNotNull(fallbackKmi) {
+            "A valid KMI is required to enable SUSFS auto-load"
+        }
+        require(kmi.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid KMI: $kmi" }
+        "susfs autoload enable --kmi $kmi"
+    } else {
+        "susfs autoload disable"
+    }
+    return execKsud(args, newShell = true, globalMnt = true)
+}
+
 fun spoofKernelUname(release: String, version: String): Boolean {
     fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 

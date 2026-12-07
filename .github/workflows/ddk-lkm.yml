@@ -101,6 +101,37 @@ jobs:
           sh "$GITHUB_WORKSPACE/userspace/nomount/build-lkm.sh"
         echo "Size: $(du -h "/github/workspace/out/aarch64/${{ inputs.kmi }}_nomount.ko" | cut -f1)"
 
+    - name: Build susfs_guard_lkm.ko
+      if: ${{ inputs.arch == 'arm64' }}
+      run: |
+        set -e
+
+        echo "=== Building susfs_guard_lkm.ko for KMI: ${{ inputs.kmi }} ==="
+
+        if [ -z "$KDIR" ] || [ ! -f "$KDIR/Makefile" ]; then
+          echo "::error::KDIR is not a prepared kernel build tree"
+          exit 1
+        fi
+
+        cd "$GITHUB_WORKSPACE/kernel/susfs"
+        make -k -C "$KDIR" M="$PWD" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 modules -j"$(nproc)"
+
+        if [ ! -f susfs_guard_lkm.ko ]; then
+          echo "::error::susfs_guard_lkm.ko was not generated"
+          exit 1
+        fi
+
+        OUT_DIR=/github/workspace/out/aarch64
+        mkdir -p "$OUT_DIR"
+        OUTPUT_NAME="${{ inputs.kmi }}_susfs_guard_lkm.ko"
+        cp susfs_guard_lkm.ko "$OUT_DIR/$OUTPUT_NAME"
+
+        echo "Copied to: $OUT_DIR/$OUTPUT_NAME"
+        ls -la "$OUT_DIR/$OUTPUT_NAME"
+        echo "Size: $(du -h "$OUT_DIR/$OUTPUT_NAME" | cut -f1)"
+        llvm-strip -d "$OUT_DIR/$OUTPUT_NAME"
+        echo "Size after stripping: $(du -h "$OUT_DIR/$OUTPUT_NAME" | cut -f1)"
+
     - name: Upload kernelsu.ko artifact
       if: ${{ inputs.arch == 'arm64' }}
       uses: actions/upload-artifact@v7
@@ -109,6 +140,7 @@ jobs:
         path: |
           /github/workspace/out/aarch64/${{ inputs.kmi }}_kernelsu.ko
           /github/workspace/out/aarch64/${{ inputs.kmi }}_nomount.ko
+          /github/workspace/out/aarch64/${{ inputs.kmi }}_susfs_guard_lkm.ko
 
     - name: Build kernelsu.ko for x64
       if: ${{ inputs.arch == 'x86_64' }}

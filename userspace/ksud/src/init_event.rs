@@ -79,6 +79,11 @@ pub fn on_post_fs_data() -> Result<()> {
         return Ok(());
     }
 
+    #[cfg(all(target_arch = "aarch64", target_os = "android"))]
+    if let Err(e) = crate::susfsd::load_if_autoload_enabled() {
+        warn!("SUSFS auto-load failed: {e:#}");
+    }
+
     if let Err(e) = handle_updated_modules() {
         warn!("handle updated modules failed: {e}");
     }
