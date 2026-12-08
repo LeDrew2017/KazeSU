@@ -17,6 +17,9 @@ import com.kazesu.manager.ui.screen.susfs.SuSFSRuntimeInfo
 import com.kazesu.manager.ui.util.getSuSFSVersion
 import com.kazesu.manager.ui.util.getSuSFSVariant
 import com.kazesu.manager.ui.util.getSuSFSImplementation
+import com.kazesu.manager.ui.util.getCurrentKmi
+import com.kazesu.manager.ui.util.getSusfsAutoLoadEnabled
+import com.kazesu.manager.ui.util.isSusfsGuardLkmLoaded
 import com.kazesu.manager.ui.screen.susfs.repository.SuSFSRepositoryInterface
 import com.kazesu.manager.ui.screen.susfs.repository.SuSFSRepositoryImpl
 import com.kazesu.manager.ui.screen.susfs.util.SuSFSManager
@@ -55,6 +58,7 @@ class SuSFSViewModel(
         loaded = true
         appContext = context.applicationContext
         loadRuntimeInfo()
+        loadLkmInfo()
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
@@ -123,6 +127,26 @@ class SuSFSViewModel(
             }
             _uiState.update { it.copy(runtimeInfo = SuSFSRuntimeInfo(version, variant, implementation)) }
         }
+    }
+
+    private fun loadLkmInfo() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val loaded = runCatching { isSusfsGuardLkmLoaded() }.getOrDefault(false)
+            val autoLoad = runCatching { getSusfsAutoLoadEnabled() }.getOrDefault(false)
+            val kmi = runCatching { getCurrentKmi().trim() }.getOrDefault("")
+            _uiState.update {
+                it.copy(
+                    susfsLkmLoaded = loaded,
+                    susfsAutoLoadEnabled = autoLoad,
+                    susfsLkmKmi = kmi,
+                )
+            }
+        }
+    }
+
+    fun refreshSusfsLkmState() {
+        loadRuntimeInfo()
+        loadLkmInfo()
     }
 
     fun loadEnabledFeatures(context: Context) {

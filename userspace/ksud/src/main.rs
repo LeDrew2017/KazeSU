@@ -87,6 +87,8 @@ mod susfs;
 mod susfs_config;
 #[cfg(target_arch = "aarch64")]
 mod susfs_module;
+#[cfg(all(target_arch = "aarch64", target_os = "android"))]
+mod susfsd;
 #[cfg(target_os = "android")]
 mod temporary_root;
 #[cfg(target_os = "android")]

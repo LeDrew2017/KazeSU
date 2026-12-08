@@ -491,9 +491,31 @@
     <string name="susfs_autostart_requirement">需要添加配置後才能啟用</string>
     <!-- SuSFS Tab Titles -->
     <string name="susfs_tab_basic_settings">基本設置</string>
+    <string name="susfs_tab_lkm">LKM 載入器</string>
     <string name="susfs_tab_feature_toggles">功能開關</string>
     <string name="susfs_tab_sus_paths">SuS 路徑</string>
     <string name="susfs_tab_enabled_features">啟用功能狀態</string>
+    <!-- SuSFS LKM Loader -->
+    <string name="susfs_lkm_title">SUSFS 守護 LKM</string>
+    <string name="susfs_lkm_status">狀態</string>
+    <string name="susfs_lkm_loaded">已載入</string>
+    <string name="susfs_lkm_not_loaded">未載入</string>
+    <string name="susfs_lkm_implementation">實作方式</string>
+    <string name="susfs_lkm_kmi">KMI</string>
+    <string name="susfs_lkm_kmi_unknown">自動偵測</string>
+    <string name="susfs_lkm_load">載入</string>
+    <string name="susfs_lkm_unload">卸載</string>
+    <string name="susfs_lkm_load_summary">載入 ksud 內建的 SUSFS 守護核心模組。僅適用於 arm64 裝置。</string>
+    <string name="susfs_lkm_auto_load">開機自動載入</string>
+    <string name="susfs_lkm_auto_load_summary">在 post-fs-data 階段、使用者模組執行之前載入 SUSFS 模組。</string>
+    <string name="susfs_lkm_load_success">SUSFS LKM 已載入</string>
+    <string name="susfs_lkm_load_failed">載入 SUSFS LKM 失敗</string>
+    <string name="susfs_lkm_unload_success">SUSFS LKM 已卸載</string>
+    <string name="susfs_lkm_unload_failed">卸載 SUSFS LKM 失敗</string>
+    <string name="susfs_lkm_auto_load_enabled">已啟用 SUSFS 自動載入</string>
+    <string name="susfs_lkm_auto_load_disabled">已停用 SUSFS 自動載入</string>
+    <string name="susfs_lkm_auto_load_failed">更新 SUSFS 自動載入失敗</string>
+    <string name="susfs_lkm_not_arm64">SUSFS 守護 LKM 僅適用於 arm64 裝置。</string>
     <!-- SuSFS Path Management -->
     <string name="susfs_add_sus_path">添加 SuS 路徑</string>
     <string name="susfs_path_label">路徑</string>
