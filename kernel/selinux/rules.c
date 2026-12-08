@@ -197,6 +197,8 @@ static void ksu_apply_rule_set(struct policydb *db)
     ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "binder", ALL);
 
     // Allow system server kill su process
+    // OomAdjuster also updates scheduling for app processes that gained root.
+    ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "setsched");
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "getpgid");
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "sigkill");
 }
