@@ -292,8 +292,9 @@ static bool ksu_mnt_root_hidden(struct vfsmount *mnt)
 }
 
 /*
- * Decide whether the CURRENT task's mount views should be filtered at all. This is
+ * Decide whether the CURRENT task is eligible for filtered mount views. This is
  * evaluated once, at open() time, so the reader identity is fixed for the file.
+ * The feature toggle is checked by the show callback, including for existing fds.
  *
  * Predicate (per design):
  *   (is_appuid || is_isolated) && (is_isolated || ksu_uid_should_umount)
@@ -322,9 +323,6 @@ static bool ksu_should_hide_mount_for_current(void)
      * ever removes lines that match a marker or the umount list, so running it for
      * every hide target is safe (no module mounts => nothing removed).
      */
-    if (!ksu_mount_hide_enabled)
-        return false;
-
     uid = current_uid().val;
     isolated = is_isolated_process(uid);
     if (!is_appuid(uid) && !isolated)
@@ -354,6 +352,9 @@ static int __nocfi ksu_filter_show(struct seq_file *m, struct vfsmount *mnt, ksu
 {
     size_t start;
     int ret;
+
+    if (!READ_ONCE(ksu_mount_hide_enabled))
+        return orig(m, mnt);
 
     if (!m)
         return orig(m, mnt);
@@ -584,7 +585,7 @@ static void ksu_mount_hide_disable(void)
 
 static int mount_hide_feature_get(u64 *value)
 {
-    *value = ksu_mount_hide_enabled ? 1 : 0;
+    *value = READ_ONCE(ksu_mount_hide_enabled) ? 1 : 0;
     return 0;
 }
 
@@ -595,21 +596,23 @@ static int mount_hide_feature_set(u64 value)
 
     pr_info("mount_hide: set to %d\n", enable);
     mutex_lock(&ksu_mount_hide_mutex);
-    ksu_mount_hide_enabled = enable;
     if (enable) {
         if (!ksu_mount_hide_running) {
             ret = ksu_mount_hide_enable();
-            if (!ret)
-                ksu_mount_hide_running = true;
+            if (ret)
+                goto out;
+            ksu_mount_hide_running = true;
         }
     } else {
         /*
-         * Leave the .open hooks installed; ksu_should_hide_mount_for_current()
-         * already gates on ksu_mount_hide_enabled, so a disabled toggle makes every
-         * open a pure pass-through. This keeps the toggle cheap and avoids repeated
-         * rodata patching. The hooks are only torn down at module exit.
+         * Leave the .open hooks installed. Eligible readers retain a show wrapper,
+         * which checks the toggle for each record, including for existing fds.
+         * Already-buffered seq_file bytes are not regenerated until a rewind.
+         * The hooks are only torn down at module exit.
          */
     }
+    WRITE_ONCE(ksu_mount_hide_enabled, enable);
+out:
     mutex_unlock(&ksu_mount_hide_mutex);
     return ret;
 }
@@ -631,6 +634,8 @@ void __init ksu_mount_hide_init(void)
     if (ksu_mount_hide_enabled && !ksu_mount_hide_running) {
         if (!ksu_mount_hide_enable())
             ksu_mount_hide_running = true;
+        else
+            WRITE_ONCE(ksu_mount_hide_enabled, false);
     }
     mutex_unlock(&ksu_mount_hide_mutex);
 }
